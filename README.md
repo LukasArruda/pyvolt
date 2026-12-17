@@ -1,28 +1,36 @@
-#  PyVolt — Simulador de Circuitos Elétricos CC
+# ⚡ PyVolt: Simulador Interativo de Circuitos CC
 
-O **PyVolt** é um simulador e laboratório virtual de circuitos elétricos de corrente contínua (CC) focado em circuitos RC (Resistor-Capacitor). O projeto foi desenvolvido como **Trabalho Final da disciplina de Computação II**.
+O **PyVolt** é um simulador interativo de circuitos elétricos de corrente contínua (CC) focado em análise de circuitos RC. O projeto une conceitos de **Engenharia Elétrica**, **Orientação a Objetos (POO)** e **Interface Web Interativa** utilizando Streamlit e Matplotlib.
 
-O aplicativo utiliza conceitos de **Programação Orientada a Objetos (POO)** em Python para calcular a física do circuito e oferece uma interface interativa via **Streamlit** para comparar o comportamento do circuito manual com dispositivos do mundo real.
 
----
 
-##  Funcionalidades
+## 📌 Problema de Engenharia & Objetivos
 
-- **Cálculos Físicos em Tempo Real:**
-  - Resistência Equivalente ($R_{eq}$) em série e paralelo.
-  - Corrente Elétrica Total ($I$) pela Lei de Ohm.
-  - Potência Dissipada ($P$) por Efeito Joule nos resistores.
-  - Constante de Tempo ($\tau = R \cdot C$) e curva de carga exponencial do capacitor $V(t)$.
-- **Interface Interativa (Streamlit):**
-  - Ajuste de parâmetros (Tensão, Resistência e Capacitância) através de sliders intuitivos.
-  - Gráfico dinâmico da curva de carga do capacitor.
-- **Análise Comparativa:**
-  - Comparação visual entre o circuito configurado pelo usuário e circuitos reais pré-configurados (como carregadores de celular, fontes de PC ou flash de câmera).
+No estudo de circuitos elétricos, calcular a **resistência equivalente (\\(R_{eq}\\))**, a **corrente total (\\(I\\))**, a **potência dissipada** e a **constante de tempo (\\(\tau\\))** de carga de um capacitor envolve etapas manuais repetitivas e propensas a erros.
 
----
+O **PyVolt** resolve essa limitação ao oferecer:
+- Simulação dinâmica de associações de resistores em **Série** e **Paralelo**.
+- Cálculo automático da **corrente total** e da **potência dissipada**.
+- Plotagem em tempo real da **curva transitória de carga do capacitor \\(V(t)\\)**.
+- Ajuste simplificado dos parâmetros via sliders na interface web.
 
-##  Tecnologias Utilizadas
 
-- **Python 3** (Lógica do simulador e Orientação a Objetos)
-- **Streamlit** (Interface gráfica Web interativa)
-- **Matplotlib & NumPy** (Geração e plotagem dos gráficos de física)
+
+## 🛠️ Arquitetura de Orientação a Objetos (POO)
+
+A estrutura do software segue os conceitos fundamentais da programação orientada a objetos:
+
+- **`Componente` (Classe Abstrata Base)**: Define os atributos fundamentais (`nome` e `valor`) herdados por todos os elementos.
+- **`Resistor` (Classe Filha)**: Herda de `Componente` e calcula a potência dissipada (\\(P = R \cdot I^2\\)).
+- **`Capacitor` (Classe Filha)**: Herda de `Componente`, calcula a constante de tempo (\\(\tau = R_{eq} \cdot C\\)) e a função de carga \\(V(t) = V_{fonte} \cdot (1 - e^{-t/\tau})\\).
+- **`FonteTensao` (Classe Filha)**: Herda de `Componente` e representa a fonte de tensão contínua.
+- **`Circuito` (Classe Gerenciadora)**: Armazena os componentes, gerencia a topologia (série ou paralelo) e calcula a \\(R_{eq}\\) e a corrente total com tratamento defensivo de exceções.
+
+
+
+## 📁 Estrutura do Repositório
+
+├── pyvolt_classes.py             # Módulo de lógica física e POO
+├── app.py                        # Interface gráfica web interativa (Streamlit)
+├── diagrama-classes-pyvolt.png   # Diagrama UML de classes
+└── README.md                     # Documentação completa do projeto
