@@ -13,7 +13,7 @@ st.set_page_config(
 )
 
 NENHUM = "— Nenhum (só o meu circuito) —"
-ABA_DIA = "🏠 Circuitos Contínuos do dia a dia"
+ABA_DIA = "🏠 Circuitos CC do dia a dia"
 PRESETS = {p.nome: p for p in PRESETS_COTIDIANOS}
 
 # (rótulo, mínimo, máximo, passo, valor inicial, ajuda)
@@ -358,7 +358,7 @@ try:
         if cfg_cmp is None:
             st.info(
                 "Nenhum circuito de referência escolhido. Abra a aba "
-                "**Circuitos Contínuos do dia a dia** no painel de controle "
+                "**Circuitos CC do dia a dia** no painel de controle "
                 "e escolha um exemplo, como o celular ou o painel solar."
             )
         else:
