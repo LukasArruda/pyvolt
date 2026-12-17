@@ -14,7 +14,9 @@ Calcular a resistência equivalente, a corrente, a potência dissipada e a const
 - Entrada dos valores por **caixa de digitação** ou por **slider** (os dois ficam sincronizados).
 - Cálculo de **Req**, **corrente inicial I(0)**, **constante de tempo τ** e **potência total dissipada**.
 - **Curva de carga do capacitor** com marcação de 1τ (63,2% da tensão da fonte).
-- **Comparação com circuitos do dia a dia** (LED em placa USB, lanterna de 2 pilhas, luzes do painel do carro e pedal de guitarra com bateria de 9 V), com tabela lado a lado e curvas sobrepostas.
+- **Comparação com circuitos contínuos do dia a dia** (LED em placa USB, lanterna de 2 pilhas, luzes do painel do carro e pedal de guitarra com bateria de 9 V), com tabela lado a lado e curvas sobrepostas.
+- **Cards de resultado editáveis (projeto inverso)**: digite o Req, a corrente inicial, τ ou a potência que você quer e o PyVolt calcula o componente necessário (R2, tensão da fonte ou C1).
+- Barra lateral com abas (**Meu circuito** e **Circuitos Contínuos do dia a dia**), que pode ser recolhida, inclusive no celular.
 
 ## Fórmulas
 
@@ -34,7 +36,7 @@ Calcular a resistência equivalente, a corrente, a potência dissipada e a const
 - **`Capacitor`**: herda de `Componente`; implementa `calcular_constante_tempo(r_eq)` e `tensao_carga(t, v_fonte, r_eq)`.
 - **`FonteTensao`**: herda de `Componente`; representa a fonte CC.
 - **`Circuito`**: usa **composição** (lista de `Componente`), calcula Req, corrente, potência e devolve o resultado completo em `simular()`, com tratamento de curto-circuito (`ZeroDivisionError`).
-- **`ConfiguracaoCircuito`** (dataclass): descreve um circuito e o monta com `montar()`. Serve para o circuito do usuário e para os exemplos pré-moldados em `PRESETS_COTIDIANOS`.
+- **`ConfiguracaoCircuito`** (dataclass imutável): descreve um circuito e o monta com `montar()`. Serve para o circuito do usuário e para os exemplos pré-moldados em `PRESETS_COTIDIANOS`. Também faz o projeto inverso (`com_req`, `com_corrente`, `com_tau`, `com_potencia`), devolvendo uma nova configuração com o componente ajustado.
 
 ### Diagrama UML
 
@@ -80,6 +82,10 @@ classDiagram
         +float r2
         +float c_uf
         +montar() Circuito
+        +com_req(req) ConfiguracaoCircuito
+        +com_corrente(i) ConfiguracaoCircuito
+        +com_tau(tau) ConfiguracaoCircuito
+        +com_potencia(p) ConfiguracaoCircuito
     }
     Componente <|-- Resistor
     Componente <|-- Capacitor

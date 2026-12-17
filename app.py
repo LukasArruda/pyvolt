@@ -9,10 +9,11 @@ st.set_page_config(
     page_title="PyVolt - Simulador de Circuitos CC",
     page_icon="⚡",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="auto",  # aberta no computador, recolhida no celular
 )
 
 NENHUM = "— Nenhum (só o meu circuito) —"
+ABA_DIA = "🏠 Circuitos Contínuos do dia a dia"
 PRESETS = {p.nome: p for p in PRESETS_COTIDIANOS}
 
 # (rótulo, mínimo, máximo, passo, valor inicial, ajuda)
@@ -25,6 +26,19 @@ CAMPOS = {
            "Segundo resistor do circuito."),
     "c": ("Capacitância C1 (µF)", 1.0, 10000.0, 1.0, 100.0,
           "Capacitor que será carregado através da resistência equivalente."),
+}
+
+# Cards de resultado editáveis: campo -> (fator de exibição, casas decimais,
+# rótulo, máximo, passo, o que o PyVolt ajusta ao editar)
+CARDS = {
+    "req": (1.0, 2, "Resistência eq. — Req (Ω)", 20000.0, 1.0,
+            "ajusta R2 (R1 fica fixo)"),
+    "corrente": (1000.0, 2, "Corrente inicial — I(0) (mA)", 250000.0, 1.0,
+                 "ajusta a tensão da fonte"),
+    "tau": (1000.0, 2, "Constante de tempo — τ (ms)", 250000.0, 1.0,
+            "ajusta a capacitância C1"),
+    "potencia": (1.0, 4, "Potência dissipada (W)", 25000.0, 0.01,
+                 "ajusta a tensão da fonte"),
 }
 
 AZUL, LARANJA, VERMELHO, VERDE = "#4DA3FF", "#FFA94D", "#FF6B6B", "#51CF66"
@@ -65,8 +79,27 @@ def tema_escuro() -> bool:
         return st.get_option("theme.base") != "light"
 
 
-# ---------------- Entradas (digitar + slider sincronizados) ----------------
+# ---------------- Estado e entradas ----------------
+def definir_valores(cfg: ConfiguracaoCircuito) -> None:
+    """Escreve os valores de uma configuração nas caixinhas e sliders."""
+    st.session_state["tipo"] = "Série" if cfg.tipo_conexao == "serie" else "Paralelo"
+    for chave, valor in (("v", cfg.tensao), ("r1", cfg.r1),
+                         ("r2", cfg.r2), ("c", cfg.c_uf)):
+        st.session_state[f"{chave}_num"] = valor
+        st.session_state[f"{chave}_sld"] = valor
+
+
+def config_do_estado() -> ConfiguracaoCircuito:
+    tipo = "serie" if st.session_state["tipo"] == "Série" else "paralelo"
+    return ConfiguracaoCircuito(
+        "Seu circuito", "", tipo,
+        float(st.session_state["v_num"]), float(st.session_state["r1_num"]),
+        float(st.session_state["r2_num"]), float(st.session_state["c_num"]),
+    )
+
+
 def entrada(chave: str) -> float:
+    """Caixa de digitação + slider sincronizados."""
     rotulo, minimo, maximo, passo, padrao, ajuda = CAMPOS[chave]
     k_num, k_sld = f"{chave}_num", f"{chave}_sld"
     st.session_state.setdefault(k_num, padrao)
@@ -93,12 +126,38 @@ def carregar_preset() -> None:
     cfg = PRESETS.get(st.session_state.get("cmp"))
     if cfg is None:
         return
-    st.session_state["tipo"] = "Série" if cfg.tipo_conexao == "serie" else "Paralelo"
-    for chave, valor in (("v", cfg.tensao), ("r1", cfg.r1),
-                         ("r2", cfg.r2), ("c", cfg.c_uf)):
-        st.session_state[f"{chave}_num"] = valor
-        st.session_state[f"{chave}_sld"] = valor
+    definir_valores(cfg)
     st.toast("Valores copiados para a aba “Meu circuito”.", icon="✅")
+
+
+def editar_resultado(campo: str) -> None:
+    """Chamada quando o usuário digita num card de resultado: acha o componente
+    que produz o valor desejado e atualiza as entradas."""
+    fator, casas = CARDS[campo][0], CARDS[campo][1]
+    cfg = config_do_estado()
+    atual = cfg.montar().simular()[campo] * fator
+    novo = float(st.session_state[f"res_{campo}"])
+    if abs(novo - atual) <= 0.5 * 10 ** (-casas):
+        return  # só arredondamento da exibição, nada a fazer
+    try:
+        ajustar = {
+            "req": cfg.com_req,
+            "corrente": cfg.com_corrente,
+            "tau": cfg.com_tau,
+            "potencia": cfg.com_potencia,
+        }[campo]
+        nova = ajustar(novo / fator)
+        for chave, valor in (("v", nova.tensao), ("r1", nova.r1),
+                             ("r2", nova.r2), ("c", nova.c_uf)):
+            rotulo, minimo, maximo = CAMPOS[chave][:3]
+            if not minimo <= valor <= maximo:
+                raise ValueError(
+                    f"Para isso, {rotulo} ficaria em {br(valor)}, fora do "
+                    f"intervalo permitido ({br(minimo, 0)} a {br(maximo, 0)})."
+                )
+        definir_valores(nova)
+    except ValueError as e:
+        st.toast(f"Não foi possível aplicar: {e}", icon="⚠️")
 
 
 # ---------------- Gráfico ----------------
@@ -183,10 +242,15 @@ ESTILO = """
 .pv-sub {margin:.35rem 0 .7rem 0; font-size:1.05rem; opacity:.85;}
 .pv-chips span {display:inline-block; margin:0 .4rem .3rem 0; padding:.18rem .75rem; border-radius:999px;
   font-size:.78rem; font-weight:600; background:rgba(128,128,128,.18); border:1px solid rgba(128,128,128,.25);}
-div[data-testid="stMetric"] {padding:.85rem 1rem; border-radius:12px; border:1px solid rgba(128,128,128,.25);
-  background:rgba(128,128,128,.07);}
-div[data-testid="stMetricValue"] {font-size:1.6rem; font-weight:700;}
-div[data-testid="stMetricLabel"] {opacity:.8;}
+@media (min-width: 992px) {
+  section[data-testid="stSidebar"][aria-expanded="true"] {min-width: 25rem; width: 25rem;}
+}
+section[data-testid="stSidebar"] button[data-baseweb="tab"] p {font-size:.85rem;}
+@media (max-width: 640px) {
+  .pv-hero {padding:1rem 1.1rem; gap:.8rem;}
+  .pv-logo {width:48px; height:48px; font-size:1.5rem;}
+  .pv-title {font-size:1.9rem;}
+}
 </style>
 """
 
@@ -195,153 +259,154 @@ HERO = (
     '<div class="pv-title">Py<span>Volt</span></div>'
     '<div class="pv-sub">Simulador interativo de circuitos de corrente contínua e carga de capacitores</div>'
     '<div class="pv-chips"><span>Série e paralelo</span><span>Circuito RC</span>'
-    '<span>Curva de carga em tempo real</span><span>Comparação com o dia a dia</span></div>'
+    '<span>Curva de carga em tempo real</span><span>Comparação com circuitos do dia a dia</span></div>'
     '</div></div>'
 )
 
 st.markdown(ESTILO, unsafe_allow_html=True)
 st.markdown(HERO, unsafe_allow_html=True)
 
-col_main, col_ctrl = st.columns([2.7, 1], gap="large")
+# ---------------- Barra lateral (abas) ----------------
+with st.sidebar:
+    st.markdown("### 🎛️ Painel de controle")
+    aba_manual, aba_dia = st.tabs(["✏️ Meu circuito", ABA_DIA])
 
-# ---------------- Painel de controle (direita) ----------------
-with col_ctrl:
-    with st.container(border=True):
-        st.markdown("#### 🎛️ Painel de controle")
-        aba_manual, aba_dia = st.tabs(["✏️ Meu circuito", "🏠 Dia a dia"])
-
-        with aba_manual:
-            st.caption("Digite o valor na caixinha ou arraste o controle abaixo dela.")
-            st.session_state.setdefault("tipo", "Série")
-            st.selectbox(
-                "Associação dos resistores",
-                options=["Série", "Paralelo"],
-                key="tipo",
-                help="Série: a mesma corrente passa por R1 e R2. "
-                     "Paralelo: a corrente se divide entre os dois.",
-            )
-            v_fonte = entrada("v")
-            r1_val = entrada("r1")
-            r2_val = entrada("r2")
-            c1_uf = entrada("c")
-
-        with aba_dia:
-            st.caption(
-                "Escolha um circuito comum para colocar lado a lado com o seu. "
-                "A comparação aparece nos resultados ao lado."
-            )
-            st.session_state.setdefault("cmp", NENHUM)
-            st.radio("Circuito de referência", [NENHUM] + list(PRESETS), key="cmp")
-            cfg_sel = PRESETS.get(st.session_state["cmp"])
-            if cfg_sel is not None:
-                st.info(cfg_sel.descricao)
-                st.button(
-                    "↩️ Usar como ponto de partida",
-                    on_click=carregar_preset,
-                    help="Copia os valores deste exemplo para a aba “Meu circuito”, "
-                         "para você ajustar a partir deles.",
-                )
-
-# ---------------- Resultados (esquerda) ----------------
-with col_main:
-    try:
-        tipo_conexao = "serie" if st.session_state["tipo"] == "Série" else "paralelo"
-        config = ConfiguracaoCircuito(
-            "Seu circuito", "", tipo_conexao, v_fonte, r1_val, r2_val, c1_uf
+    with aba_manual:
+        st.caption("Digite o valor na caixinha ou arraste o controle abaixo dela.")
+        st.session_state.setdefault("tipo", "Série")
+        st.selectbox(
+            "Associação dos resistores",
+            options=["Série", "Paralelo"],
+            key="tipo",
+            help="Série: a mesma corrente passa por R1 e R2. "
+                 "Paralelo: a corrente se divide entre os dois.",
         )
-        circuito = config.montar()
-        res = circuito.simular()
+        v_fonte = entrada("v")
+        r1_val = entrada("r1")
+        r2_val = entrada("r2")
+        c1_uf = entrada("c")
 
-        cfg_cmp = PRESETS.get(st.session_state["cmp"])
-        circ_cmp = cfg_cmp.montar() if cfg_cmp else None
-        res_cmp = circ_cmp.simular() if circ_cmp else None
+    with aba_dia:
+        st.caption(
+            "Escolha um circuito de corrente contínua do dia a dia para colocar "
+            "lado a lado com o seu. A comparação aparece nos resultados."
+        )
+        st.session_state.setdefault("cmp", NENHUM)
+        st.radio("Circuito de referência", [NENHUM] + list(PRESETS), key="cmp")
+        cfg_sel = PRESETS.get(st.session_state["cmp"])
+        if cfg_sel is not None:
+            st.info(cfg_sel.descricao)
+            st.button(
+                "↩️ Usar como ponto de partida",
+                on_click=carregar_preset,
+                help="Copia os valores deste exemplo para a aba “Meu circuito”, "
+                     "para você ajustar a partir deles.",
+            )
 
-        st.subheader("📊 Resultados do seu circuito")
-        c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Resistência eq. (Req)", fmt_ohm(res["req"]),
-                  help="Resistência única que substitui R1 e R2.")
-        c2.metric("Corrente inicial I(0)", fmt_corrente(res["corrente"]),
-                  help="Corrente que sai da fonte quando o capacitor ainda "
-                       "está descarregado (I = V / Req).")
-        c3.metric("Constante de tempo (τ)", fmt_tempo(res["tau"]),
-                  help="τ = Req · C. Em 1τ o capacitor atinge 63,2% da tensão.")
-        c4.metric("Potência dissipada", fmt_potencia(res["potencia"]),
-                  help="Soma da potência (P = R · I²) nos dois resistores.")
+# ---------------- Resultados ----------------
+try:
+    config = config_do_estado()
+    circuito = config.montar()
+    res = circuito.simular()
 
-        col_graf, col_cmp = st.columns([3, 2], gap="large")
+    cfg_cmp = PRESETS.get(st.session_state["cmp"])
+    circ_cmp = cfg_cmp.montar() if cfg_cmp else None
+    res_cmp = circ_cmp.simular() if circ_cmp else None
 
-        with col_graf:
-            st.subheader("📈 Curva de carga do capacitor")
-            # O Matplotlib não desenha emojis: tira o emoji do nome na legenda.
-            nome_legenda = cfg_cmp.nome.split(" ", 1)[-1] if cfg_cmp else ""
-            fig = desenhar_grafico(res, res_cmp, nome_legenda, tema_escuro())
-            st.pyplot(fig, transparent=True)
-            plt.close(fig)
-            if res_cmp is None:
-                st.caption(
-                    f"Em 1τ ({fmt_tempo(res['tau'])}) o capacitor chega a "
-                    f"{br(0.632 * res['tensao'])} V (63,2%). Em 5τ "
-                    f"({fmt_tempo(5 * res['tau'])}) já passa de 99% da carga."
+    st.subheader("📊 Resultados do seu circuito")
+    st.caption(
+        "Os cards também são entradas: digite o resultado que você quer e o "
+        "PyVolt ajusta o componente indicado embaixo de cada um."
+    )
+    cols = st.columns(4)
+    for col, (campo, (fator, casas, rotulo, maximo, passo, nota)) in zip(cols, CARDS.items()):
+        # O valor mostrado é sempre o calculado a partir das entradas atuais.
+        st.session_state[f"res_{campo}"] = float(res[campo] * fator)
+        with col:
+            with st.container(border=True):
+                st.number_input(
+                    rotulo, min_value=0.0, max_value=maximo, step=passo,
+                    format=f"%.{casas}f", key=f"res_{campo}",
+                    on_change=editar_resultado, args=(campo,),
                 )
-            else:
-                st.caption(
-                    "Com a comparação ligada, o eixo vertical mostra a carga em "
-                    "% da tensão de cada fonte. Assim dá para comparar só a "
-                    "velocidade de carga (τ)."
+                st.caption(f"✏️ Editar {nota}")
+
+    col_graf, col_cmp = st.columns([3, 2], gap="large")
+
+    with col_graf:
+        st.subheader("📈 Curva de carga do capacitor")
+        # O Matplotlib não desenha emojis: tira o emoji do nome na legenda.
+        nome_legenda = cfg_cmp.nome.split(" ", 1)[-1] if cfg_cmp else ""
+        fig = desenhar_grafico(res, res_cmp, nome_legenda, tema_escuro())
+        st.pyplot(fig, transparent=True)
+        plt.close(fig)
+        if res_cmp is None:
+            st.caption(
+                f"Em 1τ ({fmt_tempo(res['tau'])}) o capacitor chega a "
+                f"{br(0.632 * res['tensao'])} V (63,2%). Em 5τ "
+                f"({fmt_tempo(5 * res['tau'])}) já passa de 99% da carga."
+            )
+        else:
+            st.caption(
+                "Com a comparação ligada, o eixo vertical mostra a carga em "
+                "% da tensão de cada fonte. Assim dá para comparar só a "
+                "velocidade de carga (τ)."
+            )
+
+    with col_cmp:
+        st.subheader("🏠 Comparação com o dia a dia")
+        if cfg_cmp is None:
+            st.info(
+                "Nenhum circuito de referência escolhido. Abra a aba "
+                "**Circuitos Contínuos do dia a dia** no painel de controle "
+                "e escolha um exemplo, como uma lanterna ou as luzes do "
+                "painel do carro."
+            )
+        else:
+            st.markdown(f"**{cfg_cmp.nome}**")
+            tabela = pd.DataFrame(
+                [
+                    ("Tensão da fonte", fmt_tensao(res["tensao"]), fmt_tensao(res_cmp["tensao"])),
+                    ("Resistência eq.", fmt_ohm(res["req"]), fmt_ohm(res_cmp["req"])),
+                    ("Corrente inicial", fmt_corrente(res["corrente"]), fmt_corrente(res_cmp["corrente"])),
+                    ("Constante de tempo", fmt_tempo(res["tau"]), fmt_tempo(res_cmp["tau"])),
+                    ("Potência", fmt_potencia(res["potencia"]), fmt_potencia(res_cmp["potencia"])),
+                ],
+                columns=["Grandeza", "Seu circuito", "Referência"],
+            ).set_index("Grandeza")
+            st.table(tabela)
+            st.markdown(frase_comparacao(res, res_cmp, "o circuito de referência"))
+
+    with st.expander("📋 Detalhes do seu circuito"):
+        for comp in circuito.componentes:
+            st.write(f"- {comp.obter_info()}")
+        st.write("**Corrente e potência em cada resistor**")
+        for comp in circuito.componentes:
+            if hasattr(comp, "calcular_potencia"):
+                i_r = circuito.calcular_corrente_resistor(comp)
+                st.write(
+                    f"- {comp.nome}: {fmt_corrente(i_r)} e "
+                    f"{fmt_potencia(comp.calcular_potencia(i_r))}"
                 )
 
-        with col_cmp:
-            st.subheader("🏠 Comparação")
-            if cfg_cmp is None:
-                st.info(
-                    "Nenhum circuito de referência escolhido. Abra a aba "
-                    "**Dia a dia** no painel de controle e escolha um exemplo, "
-                    "como uma lanterna ou as luzes do painel do carro."
-                )
-            else:
-                st.markdown(f"**{cfg_cmp.nome}**")
-                tabela = pd.DataFrame(
-                    [
-                        ("Tensão da fonte", fmt_tensao(res["tensao"]), fmt_tensao(res_cmp["tensao"])),
-                        ("Resistência eq.", fmt_ohm(res["req"]), fmt_ohm(res_cmp["req"])),
-                        ("Corrente inicial", fmt_corrente(res["corrente"]), fmt_corrente(res_cmp["corrente"])),
-                        ("Constante de tempo", fmt_tempo(res["tau"]), fmt_tempo(res_cmp["tau"])),
-                        ("Potência", fmt_potencia(res["potencia"]), fmt_potencia(res_cmp["potencia"])),
-                    ],
-                    columns=["Grandeza", "Seu circuito", "Referência"],
-                ).set_index("Grandeza")
-                st.table(tabela)
-                st.markdown(frase_comparacao(res, res_cmp, "o circuito de referência"))
-
-        with st.expander("📋 Detalhes do seu circuito"):
-            for comp in circuito.componentes:
-                st.write(f"- {comp.obter_info()}")
-            st.write("**Corrente e potência em cada resistor**")
-            for comp in circuito.componentes:
-                if hasattr(comp, "calcular_potencia"):
-                    i_r = circuito.calcular_corrente_resistor(comp)
-                    st.write(
-                        f"- {comp.nome}: {fmt_corrente(i_r)} e "
-                        f"{fmt_potencia(comp.calcular_potencia(i_r))}"
-                    )
-
-        with st.expander("💡 Como ler estes resultados"):
-            st.markdown(
-                """
+    with st.expander("💡 Como ler estes resultados"):
+        st.markdown(
+            """
 - **Req**: a resistência única que se comporta como R1 e R2 juntos. Em série, soma-se (R1 + R2). Em paralelo, usa-se 1 / (1/R1 + 1/R2).
 - **I(0)**: a corrente da fonte no primeiro instante, com o capacitor vazio. Conforme ele carrega, a corrente cai até zero.
 - **τ (tau)**: o "tempo de reação" do circuito, calculado por Req · C. Quanto maior, mais devagar o capacitor carrega.
-- **Potência**: a energia por segundo que vira calor nos resistores. Em paralelo, cada resistor recebe a corrente do seu próprio ramo (V / R).
+- **Potência**: a energia por segundo que vira calor nos resistores (P = V² / Req). Em paralelo, cada resistor recebe a corrente do seu próprio ramo (V / R).
 - **Curva V(t)**: V · (1 − e^(−t/τ)). Em 1τ são 63,2% da carga e, em 5τ, mais de 99%.
+- **Cards editáveis**: Req ajusta R2, I(0) e a potência ajustam a tensão da fonte, e τ ajusta C1. Se o valor pedido for impossível (por exemplo, Req menor que R1 em série), o app avisa e mantém o circuito.
 
 *Os circuitos de referência são exemplos didáticos: lâmpadas e LEDs foram representados por resistências equivalentes, e os valores são aproximados.*
 """
-            )
+        )
 
-    except ZeroDivisionError as e:
-        st.error(f"⚠️ Curto-circuito detectado: {e}")
-    except Exception as e:
-        st.error(f"Não foi possível simular o circuito: {e}")
+except ZeroDivisionError as e:
+    st.error(f"⚠️ Curto-circuito detectado: {e}")
+except Exception as e:
+    st.error(f"Não foi possível simular o circuito: {e}")
 
 st.divider()
 st.caption("PyVolt · Projeto de Computação II · Feito com Python, Streamlit, Matplotlib e NumPy")

@@ -1,7 +1,8 @@
 """Camada de lógica e física do PyVolt, escrita com Orientação a Objetos."""
 
+import math
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import List, Optional
 
 import numpy as np
@@ -197,6 +198,46 @@ class ConfiguracaoCircuito:
         ):
             circuito.adicionar_componente(comp)
         return circuito
+
+    # ----- Projeto inverso: o usuário define o resultado e o PyVolt acha o componente -----
+    def _req_atual(self) -> float:
+        return self.montar().calcular_req()
+
+    def com_req(self, req: float) -> "ConfiguracaoCircuito":
+        """Ajusta R2 para obter a resistência equivalente desejada (R1 fica fixo)."""
+        if req <= 0:
+            raise ValueError("A resistência equivalente precisa ser maior que zero.")
+        if self.tipo_conexao == "serie":
+            r2 = req - self.r1
+            if r2 <= 0:
+                raise ValueError(
+                    f"Em série, Req precisa ser maior que R1 ({self.r1:g} Ω)."
+                )
+        else:
+            if req >= self.r1:
+                raise ValueError(
+                    f"Em paralelo, Req precisa ser menor que R1 ({self.r1:g} Ω)."
+                )
+            r2 = req * self.r1 / (self.r1 - req)
+        return replace(self, r2=r2)
+
+    def com_corrente(self, corrente: float) -> "ConfiguracaoCircuito":
+        """Ajusta a tensão da fonte para obter a corrente inicial desejada (V = I · Req)."""
+        if corrente <= 0:
+            raise ValueError("A corrente precisa ser maior que zero.")
+        return replace(self, tensao=corrente * self._req_atual())
+
+    def com_tau(self, tau: float) -> "ConfiguracaoCircuito":
+        """Ajusta C1 para obter a constante de tempo desejada (C = τ / Req)."""
+        if tau <= 0:
+            raise ValueError("A constante de tempo precisa ser maior que zero.")
+        return replace(self, c_uf=tau / self._req_atual() * 1e6)
+
+    def com_potencia(self, potencia: float) -> "ConfiguracaoCircuito":
+        """Ajusta a tensão da fonte para obter a potência total desejada (P = V² / Req)."""
+        if potencia <= 0:
+            raise ValueError("A potência precisa ser maior que zero.")
+        return replace(self, tensao=math.sqrt(potencia * self._req_atual()))
 
 
 # Circuitos de referência do dia a dia (valores didáticos e aproximados).
