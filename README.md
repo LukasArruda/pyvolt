@@ -6,12 +6,15 @@ O **PyVolt** é um simulador de circuitos elétricos de corrente contínua (CC) 
 
 ## Problema de engenharia
 
-Calcular a resistência equivalente, a corrente, a potência dissipada e a constante de tempo de um circuito RC envolve contas repetitivas e fáceis de errar. O PyVolt faz isso em tempo real:
+Calcular a resistência equivalente, a corrente, a potência dissipada e a constante de tempo de um circuito RC envolve contas repetitivas e fáceis de errar. O PyVolt faz isso em tempo real e ainda permite comparar o resultado com circuitos do dia a dia.
 
-- associação de resistores em **série** ou **paralelo**;
-- cálculo de **Req**, **corrente inicial I(0)** e **potência total dissipada**;
-- **curva de carga do capacitor** com marcação de 1τ (63,2% da tensão da fonte);
-- ajuste dos parâmetros por sliders.
+## Funcionalidades
+
+- Associação de resistores em **série** ou **paralelo**.
+- Entrada dos valores por **caixa de digitação** ou por **slider** (os dois ficam sincronizados).
+- Cálculo de **Req**, **corrente inicial I(0)**, **constante de tempo τ** e **potência total dissipada**.
+- **Curva de carga do capacitor** com marcação de 1τ (63,2% da tensão da fonte).
+- **Comparação com circuitos do dia a dia** (LED em placa USB, lanterna de 2 pilhas, luzes do painel do carro e pedal de guitarra com bateria de 9 V), com tabela lado a lado e curvas sobrepostas.
 
 ## Fórmulas
 
@@ -30,7 +33,8 @@ Calcular a resistência equivalente, a corrente, a potência dissipada e a const
 - **`Resistor`**: herda de `Componente`; implementa `calcular_potencia(corrente)`.
 - **`Capacitor`**: herda de `Componente`; implementa `calcular_constante_tempo(r_eq)` e `tensao_carga(t, v_fonte, r_eq)`.
 - **`FonteTensao`**: herda de `Componente`; representa a fonte CC.
-- **`Circuito`**: usa **composição** (lista de `Componente`), calcula Req, corrente total, corrente por resistor e potência total, com tratamento de curto-circuito (`ZeroDivisionError`).
+- **`Circuito`**: usa **composição** (lista de `Componente`), calcula Req, corrente, potência e devolve o resultado completo em `simular()`, com tratamento de curto-circuito (`ZeroDivisionError`).
+- **`ConfiguracaoCircuito`** (dataclass): descreve um circuito e o monta com `montar()`. Serve para o circuito do usuário e para os exemplos pré-moldados em `PRESETS_COTIDIANOS`.
 
 ### Diagrama UML
 
@@ -65,11 +69,23 @@ classDiagram
         +calcular_corrente_total() float
         +calcular_corrente_resistor(resistor) float
         +calcular_potencia_total() float
+        +simular() dict
+    }
+    class ConfiguracaoCircuito {
+        <<dataclass>>
+        +str nome
+        +str tipo_conexao
+        +float tensao
+        +float r1
+        +float r2
+        +float c_uf
+        +montar() Circuito
     }
     Componente <|-- Resistor
     Componente <|-- Capacitor
     Componente <|-- FonteTensao
     Circuito "1" o-- "*" Componente : contém
+    ConfiguracaoCircuito ..> Circuito : cria
 ```
 
 ## Como executar localmente
@@ -86,11 +102,11 @@ streamlit run app.py
 ```
 pyvolt/
 ├── app.py               # interface Streamlit + gráfico
-├── pyvolt_classes.py    # classes POO (lógica e física)
+├── pyvolt_classes.py    # classes POO, presets e física
 ├── requirements.txt
 └── README.md
 ```
 
 ## Tecnologias
 
-Python · Streamlit · Matplotlib · NumPy
+Python · Streamlit · Matplotlib · NumPy · pandas

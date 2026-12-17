@@ -1,7 +1,8 @@
 """Camada de lógica e física do PyVolt, escrita com Orientação a Objetos."""
 
 from abc import ABC, abstractmethod
-from typing import List
+from dataclasses import dataclass
+from typing import List, Optional
 
 import numpy as np
 
@@ -148,3 +149,105 @@ class Circuito:
             r.calcular_potencia(self.calcular_corrente_resistor(r))
             for r in self._resistores()
         )
+
+    def obter_capacitor(self) -> Optional[Capacitor]:
+        """Primeiro capacitor do circuito (ou None, se não houver)."""
+        for comp in self.componentes:
+            if isinstance(comp, Capacitor):
+                return comp
+        return None
+
+    def simular(self) -> dict:
+        """Executa a simulação completa e devolve os resultados em um dicionário."""
+        req = self.calcular_req()
+        capacitor = self.obter_capacitor()
+        return {
+            "tensao": self.tensao_fonte(),
+            "req": req,
+            "corrente": self.calcular_corrente_total(),
+            "tau": capacitor.calcular_constante_tempo(req) if capacitor else 0.0,
+            "potencia": self.calcular_potencia_total(),
+            "capacitor": capacitor,
+        }
+
+
+@dataclass(frozen=True)
+class ConfiguracaoCircuito:
+    """Descreve um circuito (fonte + R1 + R2 + C1) e sabe montá-lo.
+
+    Usada tanto para o circuito do usuário quanto para os exemplos
+    pré-moldados do dia a dia.
+    """
+
+    nome: str
+    descricao: str
+    tipo_conexao: str  # "serie" ou "paralelo"
+    tensao: float  # V
+    r1: float  # Ω
+    r2: float  # Ω
+    c_uf: float  # µF
+
+    def montar(self) -> Circuito:
+        circuito = Circuito(self.tipo_conexao)
+        for comp in (
+            FonteTensao("V1", self.tensao),
+            Resistor("R1", self.r1),
+            Resistor("R2", self.r2),
+            Capacitor("C1", self.c_uf * 1e-6),  # µF -> F
+        ):
+            circuito.adicionar_componente(comp)
+        return circuito
+
+
+# Circuitos de referência do dia a dia (valores didáticos e aproximados).
+PRESETS_COTIDIANOS: List[ConfiguracaoCircuito] = [
+    ConfiguracaoCircuito(
+        nome="🔌 LED em placa USB (5 V)",
+        descricao=(
+            "LED indicador alimentado pela porta USB: resistor limitador de"
+            " 330 Ω em série com uma resistência de 10 Ω e um capacitor de"
+            " filtro de 10 µF."
+        ),
+        tipo_conexao="serie",
+        tensao=5.0,
+        r1=330.0,
+        r2=10.0,
+        c_uf=10.0,
+    ),
+    ConfiguracaoCircuito(
+        nome="🔦 Lanterna de 2 pilhas (3 V)",
+        descricao=(
+            "Duas lâmpadas de 15 Ω ligadas em paralelo a duas pilhas AA"
+            " (3 V), com um capacitor de 470 µF para estabilizar a tensão."
+        ),
+        tipo_conexao="paralelo",
+        tensao=3.0,
+        r1=15.0,
+        r2=15.0,
+        c_uf=470.0,
+    ),
+    ConfiguracaoCircuito(
+        nome="🚗 Luzes do painel do carro (12 V)",
+        descricao=(
+            "Duas lâmpadas do painel (3 W e 6 W, equivalentes a 48 Ω e 24 Ω)"
+            " em paralelo na bateria de 12 V, com capacitor de 1000 µF."
+        ),
+        tipo_conexao="paralelo",
+        tensao=12.0,
+        r1=48.0,
+        r2=24.0,
+        c_uf=1000.0,
+    ),
+    ConfiguracaoCircuito(
+        nome="🔋 Bateria de 9 V (pedal de guitarra)",
+        descricao=(
+            "Pedal de efeitos com bateria de 9 V: dois resistores de polarização"
+            " (1 kΩ e 2,2 kΩ) em série e capacitor de filtro de 100 µF."
+        ),
+        tipo_conexao="serie",
+        tensao=9.0,
+        r1=1000.0,
+        r2=2200.0,
+        c_uf=100.0,
+    ),
+]
