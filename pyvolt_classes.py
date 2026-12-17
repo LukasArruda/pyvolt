@@ -243,7 +243,7 @@ class ConfiguracaoCircuito:
 # Circuitos de referência do dia a dia (valores didáticos e aproximados).
 PRESETS_COTIDIANOS: List[ConfiguracaoCircuito] = [
     ConfiguracaoCircuito(
-        nome="📱 Celular (carregador de 5 V)",
+        nome="📱 Celular",
         descricao=(
             "Carregador de celular de 5 V e cerca de 2 A: a carga do aparelho"
             " foi representada por dois ramos de 5 Ω em paralelo (≈ 2,5 Ω),"
@@ -256,7 +256,7 @@ PRESETS_COTIDIANOS: List[ConfiguracaoCircuito] = [
         c_uf=1000.0,
     ),
     ConfiguracaoCircuito(
-        nome="🚗 Bateria de carro (12 V)",
+        nome="🚗 Bateria de carro",
         descricao=(
             "Bateria de 12 V alimentando os dois faróis (55 W cada, cerca de"
             " 2,6 Ω) ligados em paralelo, com um capacitor de filtro de"
@@ -269,7 +269,7 @@ PRESETS_COTIDIANOS: List[ConfiguracaoCircuito] = [
         c_uf=4700.0,
     ),
     ConfiguracaoCircuito(
-        nome="☀️ Painel solar (18 V)",
+        nome="☀️ Painel solar",
         descricao=(
             "Painel solar de 18 V carregando uma bateria: um resistor"
             " limitador de 2 Ω em série com a carga equivalente de 4 Ω, e"
