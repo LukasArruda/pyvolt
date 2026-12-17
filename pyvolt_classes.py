@@ -1,107 +1,150 @@
-import math
+"""Camada de lógica e física do PyVolt, escrita com Orientação a Objetos."""
+
 from abc import ABC, abstractmethod
 from typing import List
 
+import numpy as np
+
+
 class Componente(ABC):
-  """Classe abstrata base para todos os componentes elétricos."""
+    """Classe abstrata base para todos os componentes elétricos."""
 
-  def __init__(self, nome: str, valor: float):
-    if valor < 0:
-      raise ValueError(
-          f"O valor do componente '{nome}' não pode ser negativo."
-      )
-    self.nome = nome
-    self.valor = valor
+    def __init__(self, nome: str, valor: float):
+        if not nome:
+            raise ValueError("O componente precisa ter um nome.")
+        if valor < 0:
+            raise ValueError(
+                f"O valor do componente '{nome}' não pode ser negativo."
+            )
+        self.nome = nome
+        self._valor = valor
 
-  @abstractmethod
-  def obter_info(self) -> str:
-    """Retorna uma string formatada com os detalhes do componente."""
-    pass
+    @property
+    def valor(self) -> float:
+        """Valor numérico do componente na unidade do SI."""
+        return self._valor
+
+    @abstractmethod
+    def obter_info(self) -> str:
+        """Retorna uma string formatada com os detalhes do componente."""
+
 
 class Resistor(Componente):
-  """Representa um resistor no circuito."""
+    """Representa um resistor no circuito."""
 
-  def __init__(self, nome: str, resistencia: float):
-    super().__init__(nome, resistencia)
-    self.resistencia = resistencia
+    @property
+    def resistencia(self) -> float:
+        return self.valor
 
-  def calcular_potencia(self, corrente: float) -> float:
-    """Calcula a potência dissipada pelo resistor (P = R * I^2)."""
-    return self.resistencia * (corrente**2)
+    def calcular_potencia(self, corrente: float) -> float:
+        """Potência dissipada: P = R * I^2."""
+        return self.resistencia * corrente**2
 
-  def obter_info(self) -> str:
-    return f"Resistor '{self.nome}': {self.resistencia} Ω"
+    def obter_info(self) -> str:
+        return f"Resistor '{self.nome}': {self.resistencia:g} Ω"
+
 
 class Capacitor(Componente):
-  """Representa um capacitor no circuito."""
+    """Representa um capacitor no circuito."""
 
-  def __init__(self, nome: str, capacitancia: float):
-    super().__init__(nome, capacitancia)
-    self.capacitancia = capacitancia
+    @property
+    def capacitancia(self) -> float:
+        return self.valor
 
-  def calcular_constante_tempo(self, r_eq: float) -> float:
-    """Calcula a constante de tempo tau (τ = R_eq * C)."""
-    return r_eq * self.capacitancia
+    def calcular_constante_tempo(self, r_eq: float) -> float:
+        """Constante de tempo: τ = R_eq * C."""
+        return r_eq * self.capacitancia
 
-  def tensao_carga(self, t: float, v_fonte: float, r_eq: float) -> float:
-    """Calcula a tensão de carga do capacitor no instante t: V(t) = V_fonte * (1 - exp(-t / τ))."""
-    tau = self.calcular_constante_tempo(r_eq)
-    if tau == 0:
-      return v_fonte
-    return v_fonte * (1 - math.exp(-t / tau))
+    def tensao_carga(self, t, v_fonte: float, r_eq: float):
+        """Tensão de carga: V(t) = V_fonte * (1 - exp(-t / τ)).
 
-  def obter_info(self) -> str:
-    return f"Capacitor '{self.nome}': {self.capacitancia} F"
+        Aceita um instante isolado ou um vetor numpy de instantes.
+        """
+        tau = self.calcular_constante_tempo(r_eq)
+        t = np.asarray(t, dtype=float)
+        if tau == 0:
+            return np.full_like(t, v_fonte)
+        return v_fonte * (1 - np.exp(-t / tau))
+
+    def obter_info(self) -> str:
+        return f"Capacitor '{self.nome}': {self.capacitancia * 1e6:g} µF"
+
 
 class FonteTensao(Componente):
-  """Representa a fonte de tensão contínua (CC) do circuito."""
+    """Representa a fonte de tensão contínua (CC) do circuito."""
 
-  def __init__(self, nome: str, voltagem: float):
-    super().__init__(nome, voltagem)
-    self.voltagem = voltagem
+    @property
+    def voltagem(self) -> float:
+        return self.valor
 
-  def obter_info(self) -> str:
-    return f"Fonte de Tensão '{self.nome}': {self.voltagem} V"
+    def obter_info(self) -> str:
+        return f"Fonte de Tensão '{self.nome}': {self.voltagem:g} V"
+
 
 class Circuito:
-  """Classe gerenciadora que agrupa os componentes e realiza a simulação."""
+    """Gerencia os componentes (composição) e realiza a simulação."""
 
-  def __init__(self, tipo_conexao: str = "serie"):
-    self.componentes: List[Componente] = []
-    self.tipo_conexao = tipo_conexao.lower()
+    TIPOS_VALIDOS = ("serie", "paralelo")
 
-  def adicionar_componente(self, comp: Componente) -> None:
-    """Adiciona um componente à lista do circuito."""
-    self.componentes.append(comp)
+    def __init__(self, tipo_conexao: str = "serie"):
+        tipo = tipo_conexao.lower()
+        if tipo not in self.TIPOS_VALIDOS:
+            raise ValueError("Tipo de conexão inválido. Use 'serie' ou 'paralelo'.")
+        self.tipo_conexao = tipo
+        self.componentes: List[Componente] = []
 
-  def calcular_req(self) -> float:
-    """Calcula a resistência equivalente (R_eq) do circuito."""
-    resistores = [c for c in self.componentes if isinstance(c, Resistor)]
-    if not resistores:
-      return 0.0
+    def adicionar_componente(self, comp: Componente) -> None:
+        """Adiciona um componente à lista do circuito."""
+        self.componentes.append(comp)
 
-    if self.tipo_conexao == "serie":
-      return sum(r.resistencia for r in resistores)
-    elif self.tipo_conexao == "paralelo":
-      soma_inversos = sum(
-          1 / r.resistencia for r in resistores if r.resistencia > 0
-      )
-      return 1 / soma_inversos if soma_inversos > 0 else 0.0
-    else:
-      raise ValueError("Tipo de conexão inválido. Use 'serie' ou 'paralelo'.")
+    def _resistores(self) -> List[Resistor]:
+        return [c for c in self.componentes if isinstance(c, Resistor)]
 
-  def calcular_corrente_total(self) -> float:
-    """Calcula a corrente total fornecida pela fonte (I = V / R_eq)."""
-    fontes = [c for c in self.componentes if isinstance(c, FonteTensao)]
-    if not fontes:
-      raise ValueError("Nenhuma fonte de tensão foi encontrada no circuito.")
+    def tensao_fonte(self) -> float:
+        """Tensão total aplicada pela(s) fonte(s)."""
+        fontes = [c for c in self.componentes if isinstance(c, FonteTensao)]
+        if not fontes:
+            raise ValueError("Nenhuma fonte de tensão foi encontrada no circuito.")
+        return sum(f.voltagem for f in fontes)
 
-    v_total = sum(f.voltagem for f in fontes)
-    r_eq = self.calcular_req()
+    def calcular_req(self) -> float:
+        """Resistência equivalente dos resistores (série ou paralelo)."""
+        resistores = self._resistores()
+        if not resistores:
+            return 0.0
+        if self.tipo_conexao == "serie":
+            return sum(r.resistencia for r in resistores)
+        # Em paralelo, um resistor de 0 Ω forma um curto: Req = 0.
+        if any(r.resistencia == 0 for r in resistores):
+            return 0.0
+        return 1 / sum(1 / r.resistencia for r in resistores)
 
-    if r_eq == 0:
-      raise ZeroDivisionError(
-          "Resistência equivalente nula! Curto-circuito detectado."
-      )
+    def calcular_corrente_total(self) -> float:
+        """Corrente fornecida pela fonte: I = V / R_eq (valor em t = 0)."""
+        v_total = self.tensao_fonte()
+        r_eq = self.calcular_req()
+        if r_eq == 0:
+            raise ZeroDivisionError(
+                "Resistência equivalente nula! Curto-circuito detectado."
+            )
+        return v_total / r_eq
 
-    return v_total / r_eq
+    def calcular_corrente_resistor(self, resistor: Resistor) -> float:
+        """Corrente que passa por um resistor específico.
+
+        Em série é a corrente total; em paralelo, cada ramo recebe V / R.
+        """
+        if self.tipo_conexao == "serie":
+            return self.calcular_corrente_total()
+        if resistor.resistencia == 0:
+            raise ZeroDivisionError(
+                f"Resistor '{resistor.nome}' com 0 Ω: curto-circuito detectado."
+            )
+        return self.tensao_fonte() / resistor.resistencia
+
+    def calcular_potencia_total(self) -> float:
+        """Soma das potências dissipadas em todos os resistores."""
+        return sum(
+            r.calcular_potencia(self.calcular_corrente_resistor(r))
+            for r in self._resistores()
+        )

@@ -1,27 +1,96 @@
-# PyVolt: Simulador Interativo de Circuitos CC
+# ⚡ PyVolt: Simulador Interativo de Circuitos CC
 
-O **PyVolt** é um simulador interativo de circuitos elétricos de corrente contínua (CC) focado em análise de circuitos RC. O projeto une conceitos de **Engenharia Elétrica**, **Orientação a Objetos (POO)** e **Interface Web Interativa** utilizando Streamlit e Matplotlib.
+O **PyVolt** é um simulador de circuitos elétricos de corrente contínua (CC) com foco em circuitos RC. O projeto une **Engenharia Elétrica**, **Orientação a Objetos (POO)** e uma **interface web interativa** feita com Streamlit e Matplotlib.
 
+🔗 **App online:** https://pyvolt-arruda.streamlit.app/
 
+## Problema de engenharia
 
-## Problema de Engenharia & Objetivos
+Calcular a resistência equivalente, a corrente, a potência dissipada e a constante de tempo de um circuito RC envolve contas repetitivas e fáceis de errar. O PyVolt faz isso em tempo real:
 
-No estudo de circuitos elétricos, calcular a **Resistência Equivalente**, a **Corrente Total**, a **Potência Dissipada** e a **Constante de Tempo** de carga de um capacitor envolve etapas manuais repetitivas e propensas a erros.
+- associação de resistores em **série** ou **paralelo**;
+- cálculo de **Req**, **corrente inicial I(0)** e **potência total dissipada**;
+- **curva de carga do capacitor** com marcação de 1τ (63,2% da tensão da fonte);
+- ajuste dos parâmetros por sliders.
 
-O **PyVolt** resolve essa limitação ao oferecer:
-- Simulação dinâmica de associações de resistores em **Série** e **Paralelo**.
-- Cálculo automático da **Corrente Total** e da **Potência Dissipada**.
-- Plotagem em tempo real da **Curva Transitória de Carga do Capacitor**.
-- Ajuste simplificado dos parâmetros via sliders na interface web.
+## Fórmulas
 
+| Grandeza | Fórmula |
+|---|---|
+| Req em série | R1 + R2 |
+| Req em paralelo | 1 / (1/R1 + 1/R2) |
+| Corrente inicial | I(0) = V / Req |
+| Potência no resistor | P = R · I² (em paralelo, I = V / R do ramo) |
+| Constante de tempo | τ = Req · C |
+| Tensão no capacitor | V(t) = V · (1 − e^(−t/τ)) |
 
+## Arquitetura de POO
 
-## Arquitetura de Orientação a Objetos (POO)
+- **`Componente`** (classe abstrata): atributos `nome` e `valor` (com validação) e método abstrato `obter_info()`.
+- **`Resistor`**: herda de `Componente`; implementa `calcular_potencia(corrente)`.
+- **`Capacitor`**: herda de `Componente`; implementa `calcular_constante_tempo(r_eq)` e `tensao_carga(t, v_fonte, r_eq)`.
+- **`FonteTensao`**: herda de `Componente`; representa a fonte CC.
+- **`Circuito`**: usa **composição** (lista de `Componente`), calcula Req, corrente total, corrente por resistor e potência total, com tratamento de curto-circuito (`ZeroDivisionError`).
 
-A estrutura do software segue os conceitos fundamentais da programação orientada a objetos:
+### Diagrama UML
 
-- **`Componente` (Classe Abstrata Base)**: Define os atributos fundamentais (`nome` e `valor`) herdados por todos os elementos.
-- **`Resistor` (Classe Filha)**: Herda de `Componente` e calcula a Potência Dissipada 
-- **`Capacitor` (Classe Filha)**: Herda de `Componente`, calcula a Constante de Tempo 
-- **`FonteTensao` (Classe Filha)**: Herda de `Componente` e representa a Fonte de Tensão Contínua.
-- **`Circuito` (Classe Gerenciadora)**: Armazena os componentes, gerencia a topologia (série ou paralelo) e calcula a Resistência Equivalente e a Corrente Total
+```mermaid
+classDiagram
+    class Componente {
+        <<abstract>>
+        +str nome
+        +float valor
+        +obter_info() str*
+    }
+    class Resistor {
+        +float resistencia
+        +calcular_potencia(corrente) float
+        +obter_info() str
+    }
+    class Capacitor {
+        +float capacitancia
+        +calcular_constante_tempo(r_eq) float
+        +tensao_carga(t, v_fonte, r_eq) float
+        +obter_info() str
+    }
+    class FonteTensao {
+        +float voltagem
+        +obter_info() str
+    }
+    class Circuito {
+        +str tipo_conexao
+        +List~Componente~ componentes
+        +adicionar_componente(comp)
+        +calcular_req() float
+        +calcular_corrente_total() float
+        +calcular_corrente_resistor(resistor) float
+        +calcular_potencia_total() float
+    }
+    Componente <|-- Resistor
+    Componente <|-- Capacitor
+    Componente <|-- FonteTensao
+    Circuito "1" o-- "*" Componente : contém
+```
+
+## Como executar localmente
+
+```bash
+git clone https://github.com/LukasArruda/pyvolt.git
+cd pyvolt
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+## Estrutura do repositório
+
+```
+pyvolt/
+├── app.py               # interface Streamlit + gráfico
+├── pyvolt_classes.py    # classes POO (lógica e física)
+├── requirements.txt
+└── README.md
+```
+
+## Tecnologias
+
+Python · Streamlit · Matplotlib · NumPy
