@@ -14,7 +14,7 @@ Calcular a resistência equivalente, a corrente, a potência dissipada e a const
 - Entrada dos valores por **caixa de digitação** ou por **slider** (os dois ficam sincronizados).
 - Cálculo de **Req**, **corrente inicial I(0)**, **constante de tempo τ** e **potência total dissipada**.
 - **Curva de carga do capacitor** com marcação de 1τ (63,2% da tensão da fonte).
-- **Comparação com circuitos contínuos do dia a dia** (LED em placa USB, lanterna de 2 pilhas, luzes do painel do carro e pedal de guitarra com bateria de 9 V), com tabela lado a lado e curvas sobrepostas.
+- **Comparação com circuitos contínuos do dia a dia** (celular, bateria de carro e painel solar), com tabela lado a lado e curvas sobrepostas.
 - **Cards de resultado editáveis (projeto inverso)**: digite o Req, a corrente inicial, τ ou a potência que você quer e o PyVolt calcula o componente necessário (R2, tensão da fonte ou C1).
 - Barra lateral com abas (**Meu circuito** e **Circuitos Contínuos do dia a dia**), que pode ser recolhida, inclusive no celular.
 

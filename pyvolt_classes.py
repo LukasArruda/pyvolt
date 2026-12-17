@@ -243,52 +243,42 @@ class ConfiguracaoCircuito:
 # Circuitos de referência do dia a dia (valores didáticos e aproximados).
 PRESETS_COTIDIANOS: List[ConfiguracaoCircuito] = [
     ConfiguracaoCircuito(
-        nome="🔌 LED em placa USB (5 V)",
+        nome="📱 Celular (carregador de 5 V)",
         descricao=(
-            "LED indicador alimentado pela porta USB: resistor limitador de"
-            " 330 Ω em série com uma resistência de 10 Ω e um capacitor de"
-            " filtro de 10 µF."
+            "Carregador de celular de 5 V e cerca de 2 A: a carga do aparelho"
+            " foi representada por dois ramos de 5 Ω em paralelo (≈ 2,5 Ω),"
+            " com um capacitor de filtro de 1000 µF."
         ),
-        tipo_conexao="serie",
+        tipo_conexao="paralelo",
         tensao=5.0,
-        r1=330.0,
-        r2=10.0,
-        c_uf=10.0,
-    ),
-    ConfiguracaoCircuito(
-        nome="🔦 Lanterna de 2 pilhas (3 V)",
-        descricao=(
-            "Duas lâmpadas de 15 Ω ligadas em paralelo a duas pilhas AA"
-            " (3 V), com um capacitor de 470 µF para estabilizar a tensão."
-        ),
-        tipo_conexao="paralelo",
-        tensao=3.0,
-        r1=15.0,
-        r2=15.0,
-        c_uf=470.0,
-    ),
-    ConfiguracaoCircuito(
-        nome="🚗 Luzes do painel do carro (12 V)",
-        descricao=(
-            "Duas lâmpadas do painel (3 W e 6 W, equivalentes a 48 Ω e 24 Ω)"
-            " em paralelo na bateria de 12 V, com capacitor de 1000 µF."
-        ),
-        tipo_conexao="paralelo",
-        tensao=12.0,
-        r1=48.0,
-        r2=24.0,
+        r1=5.0,
+        r2=5.0,
         c_uf=1000.0,
     ),
     ConfiguracaoCircuito(
-        nome="🔋 Bateria de 9 V (pedal de guitarra)",
+        nome="🚗 Bateria de carro (12 V)",
         descricao=(
-            "Pedal de efeitos com bateria de 9 V: dois resistores de polarização"
-            " (1 kΩ e 2,2 kΩ) em série e capacitor de filtro de 100 µF."
+            "Bateria de 12 V alimentando os dois faróis (55 W cada, cerca de"
+            " 2,6 Ω) ligados em paralelo, com um capacitor de filtro de"
+            " 4700 µF."
+        ),
+        tipo_conexao="paralelo",
+        tensao=12.0,
+        r1=2.6,
+        r2=2.6,
+        c_uf=4700.0,
+    ),
+    ConfiguracaoCircuito(
+        nome="☀️ Painel solar (18 V)",
+        descricao=(
+            "Painel solar de 18 V carregando uma bateria: um resistor"
+            " limitador de 2 Ω em série com a carga equivalente de 4 Ω, e"
+            " um capacitor de filtro de 2200 µF."
         ),
         tipo_conexao="serie",
-        tensao=9.0,
-        r1=1000.0,
-        r2=2200.0,
-        c_uf=100.0,
+        tensao=18.0,
+        r1=2.0,
+        r2=4.0,
+        c_uf=2200.0,
     ),
 ]

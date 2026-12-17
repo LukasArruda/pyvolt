@@ -359,8 +359,7 @@ try:
             st.info(
                 "Nenhum circuito de referência escolhido. Abra a aba "
                 "**Circuitos Contínuos do dia a dia** no painel de controle "
-                "e escolha um exemplo, como uma lanterna ou as luzes do "
-                "painel do carro."
+                "e escolha um exemplo, como o celular ou o painel solar."
             )
         else:
             st.markdown(f"**{cfg_cmp.nome}**")
@@ -399,7 +398,7 @@ try:
 - **Curva V(t)**: V · (1 − e^(−t/τ)). Em 1τ são 63,2% da carga e, em 5τ, mais de 99%.
 - **Cards editáveis**: Req ajusta R2, I(0) e a potência ajustam a tensão da fonte, e τ ajusta C1. Se o valor pedido for impossível (por exemplo, Req menor que R1 em série), o app avisa e mantém o circuito.
 
-*Os circuitos de referência são exemplos didáticos: lâmpadas e LEDs foram representados por resistências equivalentes, e os valores são aproximados.*
+*Os circuitos de referência são exemplos didáticos: aparelhos, lâmpadas e baterias foram representados por resistências equivalentes, e os valores são aproximados.*
 """
         )
 
